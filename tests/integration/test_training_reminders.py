@@ -4,14 +4,20 @@ from datetime import datetime, time, timedelta
 
 import pytest
 
+from src.application.use_cases.booking.attendance import (
+    ConfirmAttendanceRequest,
+    SendAttendanceRequestsRequest,
+)
 from src.application.use_cases.booking.cancel import CancelBookingRequest, CancelInitiator
 from src.application.use_cases.booking.create_by_trainer import CreateBookingByTrainerRequest
+from src.application.use_cases.booking.get_by_id import GetBookingByIdRequest
 from src.application.use_cases.booking.mark_completed import MarkBookingCompletedRequest
 from src.application.use_cases.booking.rate import RateBookingRequest
 from src.application.use_cases.booking.send_reminder import SendTrainingReminderRequest
 from src.application.use_cases.client.register import RegisterClientRequest
 from src.application.use_cases.client.set_blocked import SetClientBlockedRequest
 from src.application.use_cases.digest.send_trainer_digests import SendTrainerDigestsRequest
+from src.application.use_cases.recurring_booking.add import AddRecurringBookingRequest
 from src.application.use_cases.subscription.grant import GrantSubscriptionRequest
 from src.application.use_cases.trainer.register import RegisterTrainerRequest
 from src.application.use_cases.trainer_reminder_settings.update import (
@@ -50,6 +56,30 @@ def _reminders(task_queue, booking_id: int) -> list[datetime]:
 async def test_reminder_scheduled_by_trainer_setting(world, task_queue) -> None:
     training_at = get_training_datetime_utc(world["slot"])
     assert _reminders(task_queue, world["booking"].id) == [training_at - timedelta(hours=2)]
+
+
+async def test_recurring_attendance_uses_configured_reminder(run, world, session, task_queue, notifications):
+    trainer, client = world["trainer"], world["client"]
+    day = get_project_today() + timedelta(days=4)
+    slot = await make_slot(session, trainer.id, day, time(10, 0))
+    await run(UpdateTrainerReminderSettingsRequest(trainer_id=trainer.id, hours_before=4))
+    booking = await run(
+        AddRecurringBookingRequest(trainer_id=trainer.id, client_id=client.id, slot_id=slot.id)
+    )
+    training_at = datetime.combine(day, slot.start_time, tzinfo=PROJECT_TIMEZONE)
+
+    assert booking.client_confirmed_at is None
+    assert _reminders(task_queue, booking.id) == [get_training_datetime_utc(slot) - timedelta(hours=4)]
+    await run(SendAttendanceRequestsRequest(now=training_at - timedelta(hours=20)))
+    assert all(request.booking_id != booking.id for request in notifications.of("notify_attendance_request"))
+
+    await run(SendTrainingReminderRequest(booking_id=booking.id))
+    [reminder] = notifications.of("notify_training_reminder")
+    assert reminder.booking_id == booking.id and reminder.chat_id == client.tg_id
+    assert (await run(GetBookingByIdRequest(booking_id=booking.id))).client_confirmed_at is None
+
+    confirmed = await run(ConfirmAttendanceRequest(booking_id=booking.id, client_id=client.id))
+    assert confirmed.client_confirmed_at is not None
 
 
 async def test_changing_hours_reschedules_upcoming(run, world, task_queue) -> None:

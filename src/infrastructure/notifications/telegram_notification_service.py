@@ -137,7 +137,7 @@ class TelegramNotificationService(NotificationService):
     async def notify_training_reminder(self, data: TrainingReminderNotificationDTO) -> None:
         kb = InlineKeyboardBuilder()
         kb.button(
-            text="✅ Подтвердить",
+            text="✅ Приду",
             callback_data=ReminderActionCD(
                 action=ReminderAction.CONFIRM, booking_id=data.booking_id
             ).pack(),

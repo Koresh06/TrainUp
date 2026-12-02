@@ -88,7 +88,7 @@ def trainings_word(n: int) -> str:
 
 
 def _line(view: BookingView) -> str:
-    """Строка расписания дня: «<code>09:00</code> ✅ Иван Петров 🔁»."""
+    """Строка расписания дня: «<code>09:00</code> 📅 Иван Петров 🔁»."""
     status = view.booking.status
     line = (
         f"<code>{view.start_time.strftime('%H:%M')}</code> {STATUS_ICONS.get(status, '')} "

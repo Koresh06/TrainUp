@@ -101,6 +101,8 @@ class SendAttendanceRequestsUseCase(UseCase[SendAttendanceRequestsRequest, int])
                 created_at = created_at.replace(tzinfo=timezone.utc)
             if (
                 not view.client_has_telegram
+                # Для постоянных тренировок спрашиваем только в напоминании тренера.
+                or booking.recurring_booking_id is not None
                 or booking.client_confirmed_at is not None
                 or booking.attendance_requested_at is not None
                 or not (now + reminder_window < training_at <= now + ATTENDANCE_REQUEST_BEFORE)

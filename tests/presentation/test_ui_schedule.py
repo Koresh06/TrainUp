@@ -43,7 +43,7 @@ async def test_schedule_day_pending_and_history(ui, run, trainer_setup, session)
     tomorrow = await ui.click(TRAINER_TG, next(b for b in ui.buttons if b.endswith("▶️")))
     assert "ждёт подтверждения" in tomorrow
     await ui.click(TRAINER_TG, "10:00 ⏳ Пётр П.")
-    assert "Подтверждена" in await ui.click(TRAINER_TG, "✅ Подтвердить")
+    assert "Запланирована" in await ui.click(TRAINER_TG, "✅ Подтвердить")
 
     # отмена — через подтверждение, кто отменил — видно в карточке
     assert "Клиент получит уведомление" in await ui.click(TRAINER_TG, "❌ Отменить")
@@ -75,7 +75,7 @@ async def test_schedule_add_client_to_day(ui, run, trainer_setup) -> None:
     day = await ui.click(TRAINER_TG, "✅ Записать")
     assert "Анна 📵" in day and "1 тренировка" in day
 
-    await ui.click(TRAINER_TG, "10:00 ✅ Анна 📵")
+    await ui.click(TRAINER_TG, "10:00 📅 Анна 📵")
     card = await ui.click(TRAINER_TG, "👤 Карточка клиента")
     assert "Анна" in card and "Ближайшие" in card
     assert "Анна" in await ui.click(TRAINER_TG, "⬅️ Назад")  # обратно в запись
