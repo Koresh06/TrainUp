@@ -2,6 +2,8 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher
+from aiogram.exceptions import TelegramRetryAfter
+from aiogram.methods import GetUpdates
 from aiogram.types import BotCommand, BotCommandScopeDefault
 from dishka import make_async_container
 from dishka.integrations.aiogram import AiogramProvider, setup_dishka
@@ -20,6 +22,16 @@ from src.core.dependencies.providers import make_base_providers
 
 
 logger = logging.getLogger(__name__)
+
+
+async def respect_polling_retry_after(make_request, bot, method):
+    try:
+        return await make_request(bot, method)
+    except TelegramRetryAfter as error:
+        if isinstance(method, GetUpdates):
+            logger.warning("Telegram limited GetUpdates. Waiting %s seconds", error.retry_after)
+            await asyncio.sleep(error.retry_after)
+        raise
 
 
 async def set_commands(bot: Bot):
@@ -48,6 +60,7 @@ async def create_app():
     await seed_faq_items(container)
 
     bot: Bot = await container.get(Bot)
+    bot.session.middleware(respect_polling_retry_after)
     dp: Dispatcher = await container.get(Dispatcher)
 
     await set_commands(bot)
